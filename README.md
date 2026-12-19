@@ -9,6 +9,21 @@ Mock backend for the "Smart School Assistant" demo. Implements Section 14 of the
 - Auth: the flows send `Authorization: Token demo-token-123`. The server accepts it and does not require it, so a mis-set header cannot break a demo.
 - Unmatched paths return `{"status":"ok"}`.
 
+Every endpoint that takes an identifier accepts it **in the query string as well as in the path**, because the
+flow engine interpolates tokens in a query string but not in a path segment:
+
+| Path form | Query form |
+|---|---|
+| /v1/students/STU10234 | /v1/students?student_id=STU10234 (or ?id=) |
+| /v1/staff/TCH2001 | /v1/staff?staff_id=TCH2001 (or ?id=) |
+| /v1/fees/STU10234 | /v1/fees?student_id=STU10234 |
+| /v1/bus/12 | /v1/bus?bus_number=12 |
+| /v1/admissions/Grade 1-3 | /v1/admissions?grade=Grade 1-3 |
+| /v1/classes/7-B/students | /v1/classes/students?class=7-B |
+
+An identifier that arrives empty falls back to the demo record (STU10234, TCH2001, bus 12, Grade 1-3) so a
+token that fails to interpolate still returns data instead of the catch-all.
+
 | Method & path | Response |
 |---|---|
 | GET /v1/students/STU10234 | student record (name, grade, class, teacher phone, bus, fees) |

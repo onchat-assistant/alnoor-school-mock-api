@@ -136,7 +136,15 @@ const INDEX = {
     'GET /tickets/summary',
     'GET /health',
   ],
-  unmatched: 'any other path returns {"status":"ok"}',
+  query_forms: {
+    students: '/students?student_id=STU10234 (same as /students/STU10234)',
+    staff: '/staff?staff_id=TCH2001',
+    fees: '/fees?student_id=STU10234',
+    bus: '/bus?bus_number=12',
+    admissions: '/admissions?grade=Grade 1-3',
+    classes: '/classes/students?class=7-B',
+  },
+  unmatched: 'any path or query form not listed returns {"status":"ok"}',
 };
 
 async function route(req, res) {
@@ -159,23 +167,25 @@ async function route(req, res) {
   const method = req.method === 'HEAD' ? 'GET' : req.method.toUpperCase();
   if (method === 'OPTIONS') return send(res, 204, '');
 
-  // ---- students
-  let m = path.match(/^\/students\/([^/]+)$/);
+  // ---- students  (id in the path or in the query string; an empty id falls back to the demo student)
+  let m = path.match(/^\/students(?:\/([^/]+))?$/);
   if (m && method === 'GET') {
-    const id = m[1].toUpperCase();
+    const raw = (m[1] || q.get('student_id') || q.get('id') || '').trim();
+    const id = (raw || 'STU10234').toUpperCase();
     if (id === 'STU10234') return send(res, 200, STUDENT);
     return send(res, 404, { error: 'not_found', message: 'No student with this ID (sample data).' });
   }
 
-  // ---- staff
-  m = path.match(/^\/staff\/([^/]+)$/);
+  // ---- staff  (id in the path or in the query string; no id lists the staff)
+  m = path.match(/^\/staff(?:\/([^/]+))?$/);
   if (m && method === 'GET') {
-    const id = m[1].toUpperCase();
+    const raw = (m[1] || q.get('staff_id') || q.get('id') || '').trim();
+    if (!raw) {
+      return send(res, 200, { staff: Object.entries(STAFF).map(([id, s]) => Object.assign({ staff_id: id }, s)) });
+    }
+    const id = raw.toUpperCase();
     if (STAFF[id]) return send(res, 200, STAFF[id]);
     return send(res, 404, { error: 'not_found', message: 'No staff member with this ID (sample data).' });
-  }
-  if (path === '/staff' && method === 'GET') {
-    return send(res, 200, { staff: Object.entries(STAFF).map(([id, s]) => Object.assign({ staff_id: id }, s)) });
   }
 
   // ---- attendance
@@ -200,8 +210,8 @@ async function route(req, res) {
     });
   }
 
-  // ---- fees
-  m = path.match(/^\/fees\/([^/]+)$/);
+  // ---- fees  (id in the path or in the query string; the demo fee record is the same for every id)
+  m = path.match(/^\/fees(?:\/([^/]+))?$/);
   if (m && method === 'GET') {
     return send(res, 200, {
       fees_total: STUDENT.fees_total,
@@ -233,9 +243,10 @@ async function route(req, res) {
   }
 
   // ---- bus
-  m = path.match(/^\/bus\/([^/]+)$/);
+  m = path.match(/^\/bus(?:\/([^/]+))?$/);
   if (m && method === 'GET') {
-    return send(res, 200, { bus_number: m[1], eta: 10, location: 'Nasr City, Abbas El Akkad St.' });
+    const bus = (m[1] || q.get('bus_number') || q.get('id') || '12').trim() || '12';
+    return send(res, 200, { bus_number: bus, eta: 10, location: 'Nasr City, Abbas El Akkad St.' });
   }
 
   // ---- announcements
@@ -249,9 +260,10 @@ async function route(req, res) {
   }
 
   // ---- admissions
-  m = path.match(/^\/admissions\/(.+)$/);
+  m = path.match(/^\/admissions(?:\/(.+))?$/);
   if (m && method === 'GET') {
-    return send(res, 200, { grade: m[1], fees: 28000, seats: 6 });
+    const grade = ((m[1] || q.get('lead_grade') || q.get('grade') || '').trim()) || 'Grade 1\u20133';
+    return send(res, 200, { grade, fees: 28000, seats: 6 });
   }
 
   // ---- tours
@@ -272,6 +284,16 @@ async function route(req, res) {
   if (m && method === 'GET') {
     return send(res, 200, {
       class_section: m[1],
+      count: CLASS_STUDENTS.length,
+      students: CLASS_STUDENTS,
+      names: CLASS_STUDENTS.map((s) => s.name),
+    });
+  }
+  // /classes/students?class=7-B and /classes?class=7-B  (query form of the line above)
+  if ((path === '/classes/students' || path === '/classes') && method === 'GET') {
+    const sec = (q.get('class_section') || q.get('class') || '7-B').trim() || '7-B';
+    return send(res, 200, {
+      class_section: sec,
       count: CLASS_STUDENTS.length,
       students: CLASS_STUDENTS,
       names: CLASS_STUDENTS.map((s) => s.name),
